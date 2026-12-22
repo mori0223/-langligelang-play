@@ -9,11 +9,14 @@ try{db=JSON.parse(localStorage.roachV1||'{}')}catch{storageOK=false}
 const art={},btn=(title,action,cls='')=>'<button class="'+cls+'" onclick="'+action+'">'+title+'</button>'
 for(let n of ['idle','panic','escape','revive','flat',...Array.from({length:12},(_,i)=>'run'+i)]){let a=new Image;a.src='assets/'+n+'.png';art[n]=a}
 function sprite(n){if(bug.src!==art[n].src)bug.src=art[n].src}
-function sound(){audio();mute=!mute;$('music').textContent=mute?'×':'♫';tick()}
+function sound(){mute=!mute;$('music').textContent=mute?'×':'♫';if(!mute&&!voiceWanted)safeAudio();safeTick()}
 $('music').onclick=sound
-document.addEventListener('click',()=>{if(!ctx||ctx.state!=='running')audio()},true)
-function stop(){endVoice();releaseProbe();serial++;duck=false;window.speechSynthesis?.cancel()}
-function state(s,keepVoice=false){if(!keepVoice)stop();mode=s;huh.hidden=true;confused=0;stamp=performance.now();dialog.innerHTML='';fx.innerHTML='';track.hidden=!['play','waiting','hit','miss','paused','check','timeout','blocked'].includes(s);pack.hidden=track.hidden;if(ctx)tick()}
+// Music must not prevent buttons or microphone initialization.
+function safeAudio(){try{audio();return !!ctx}catch(e){console.warn('Music unavailable',e);return false}}
+function safeTick(){try{tick()}catch(e){console.warn('Music tick failed',e)}}
+function safeCancelSpeech(){try{window.speechSynthesis?.cancel()}catch(e){console.warn(e)}}
+function stop(){endVoice();releaseProbe();serial++;duck=false;safeCancelSpeech()}
+function state(s,keepVoice=false){if(!keepVoice)stop();mode=s;huh.hidden=true;confused=0;stamp=performance.now();dialog.innerHTML='';fx.innerHTML='';track.hidden=!['play','waiting','hit','miss','paused','check','timeout','blocked'].includes(s);pack.hidden=track.hidden;if(ctx)safeTick()}
 function modal(title,msg,actions){dialog.innerHTML='<article><h2>'+title+'</h2><p>'+msg+'</p>'+actions+'</article>'}
 function home(){
  state('home');depth=0;rush=false
@@ -21,9 +24,9 @@ function home(){
  deck=due.concat(newList).slice(0,10)
  if(!deck.length)deck=all.sort((a,b)=>db[a].due-db[b].due).slice(0,10)
  fresh=deck.filter(w=>!db[w])
- ui.innerHTML='<div class="hero"><h1>螂里<b>个螂</b></h1><div class="tag">开口说英文 · 拖鞋自动拍</div></div><div class="bottom"><div>本局新词 <strong>'+fresh.length+'</strong>　 /　 到期复习 <strong>'+due.length+'</strong></div>'+btn('开始灭螂　▶','consent()','primary')+'<button id="rush" onclick="rush=true;consent()">⚡ 45 秒闪电局</button><div>'+(fresh.length?btn('先学新词','study()','link'):'')+btn('键盘听写','start(false,true)','link')+btn('键盘调试','start(true)','link')+'</div><small>语音版 0.1.5　·　建议戴耳机</small></div>'
+ ui.innerHTML='<div class="hero"><h1>螂里<b>个螂</b></h1><div class="tag">开口说英文 · 拖鞋自动拍</div></div><div class="bottom"><div>本局新词 <strong>'+fresh.length+'</strong>　 /　 到期复习 <strong>'+due.length+'</strong></div>'+btn('开始灭螂　▶','consent()','primary')+'<button id="rush" onclick="rush=true;consent()">⚡ 45 秒闪电局</button><div>'+(fresh.length?btn('先学新词','study()','link'):'')+btn('键盘听写','start(false,true)','link')+btn('键盘调试','start(true)','link')+btn('语音检测','helpMic()','link')+'</div><small>语音版 0.1.7　·　建议戴耳机</small></div>'
 }
-function consent(){audio();modal(rush?'45 秒闪电局':'准备开麦',(rush?'连续答对会加速。放它溜扣 1 秒，稍后再拍！只在监听答题时计时。':'看中文，说英文。说对了，拖鞋替你出手。')+'<br><br><small>测麦音量在本机显示；游戏声波表示浏览器检测到声音。浏览器可能将音频发送至云端识别，本游戏不保存录音。学习记录仅保存在本机。</small>',btn('同意并开麦','start(false)','primary')+(rush?btn('键盘调试','start(true)','link'):'')+btn('返回','home()','link'))}
+function consent(){modal(rush?'45 秒闪电局':'准备开麦',(rush?'连续答对会加速。放它溜扣 1 秒，稍后再拍！只在监听答题时计时。':'看中文，说英文。说对了，拖鞋替你出手。')+'<br><br><small>测麦音量在本机显示；游戏声波表示浏览器检测到声音。浏览器可能将音频发送至云端识别，本游戏不保存录音。学习记录仅保存在本机。</small>',btn('同意并开麦','start(false)','primary')+(rush?btn('键盘调试','start(true)','link'):'')+btn('返回','home()','link'))}
 function speak(w,after){
  let id=serial,called=false
  function finish(){if(!called&&serial===id){called=true;duck=false;after?.()}}
@@ -37,7 +40,7 @@ function study(i=0){
 }
 function practice(){stop();modal('开麦跟读','浏览器可能使用云端识别。本游戏不保存音频，跟读不计入回忆成绩。',btn('同意并跟读','dialog.innerHTML=\'\';listen(true)','primary')+btn('返回','study(learnIndex)','link'))}
 function start(test,dictation=false){
- stop();audio();assist=dictation;debug=test;seen=new Set;novel=new Set;left=45000;depth=0;queue=[...deck]
+ stop();assist=dictation;debug=test;seen=new Set;novel=new Set;left=45000;depth=0;queue=[...deck]
  if(rush){queue.push(...Object.keys(dict).filter(w=>!deck.includes(w)));for(let i=queue.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]]}}
  tries={};combo=best=wins=errors=done=0;next()
 }
@@ -67,11 +70,13 @@ function releaseProbe(){
  if(probe){probe.getTracks().forEach(t=>t.stop());probe=null}
 }
 function voiceUnavailable(reason){if(active())holdVoice(reason)}
+let diagnosticFromHome=false
 function helpMic(){
- if(!active()&&mode!=='blocked')return
+ if(!active()&&mode!=='blocked'&&mode!=='home')return
+ if(mode!=='blocked')diagnosticFromHome=mode==='home'
  state('blocked')
  modal('语音检测','分两步检测：先看麦克风是否收到声音，再看浏览器是否识别出英文。两个检测不会同时占用麦克风。',
- '<section class="diagnostic"><b>① 麦克风收音</b><progress style="width:100%" id="vol" max="100" value="0"></progress><div id="signal" role="status">尚未检测</div><button id="measure" onclick="probeMic()">开始测音量</button></section><section class="diagnostic"><b>② 英文识别</b><div id="diagText" role="status">请试说 apple</div><button id="diagToggle" onclick="diagnoseVoice()">开始测识别</button></section>'+btn('返回语音游戏','resume()','primary')+btn('键盘听写（可选）','dictate()','link')+btn('回首页','home()','link'))
+ '<section class="diagnostic"><b>① 麦克风收音</b><progress style="width:100%" id="vol" max="100" value="0"></progress><div id="signal" role="status">尚未检测</div><button id="measure" onclick="probeMic()">开始测音量</button></section><section class="diagnostic"><b>② 英文识别</b><div id="diagText" role="status">请试说 apple</div><button id="diagToggle" onclick="diagnoseVoice()">开始测识别</button></section>'+btn(diagnosticFromHome?'返回首页':'返回语音游戏',diagnosticFromHome?'home()':'resume()','primary')+(diagnosticFromHome?'':btn('键盘听写（可选）','dictate()','link'))+btn('回首页','home()','link'))
 }
 function diagnoseVoice(){
  if(mode!=='blocked')return
@@ -85,10 +90,12 @@ async function probeMic(){
  probeStarting=true;$('measure').textContent='取消检测';$('signal').textContent='等待麦克风授权…'
  let stream
  try{
- audio()
+ if(!navigator.mediaDevices?.getUserMedia)throw new Error('浏览器不支持收音')
  stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false})
  if(id!==serial||mode!=='blocked'){stream.getTracks().forEach(t=>t.stop());return}
  probe=stream;probeStarting=false
+ if(!safeAudio()||!ctx)throw new Error('AudioContextUnavailable')
+ if(bus)bus.gain.value=0
  if(ctx.state!=='running')await ctx.resume()
  if(id!==serial)return
  const meter=ctx.createAnalyser(),buf=new Float32Array(1024)
@@ -152,9 +159,11 @@ function toggleVoice(){
  startVoice(true)
 }
 function startVoice(manual=false,practice=false){
+ try{if(ctx&&ctx.state==='running')ctx.suspend().catch(()=>{})}catch{}
+ if(window.isSecureContext===false){const msg='当前页面不是安全连接，无法使用麦克风';if(practice)say(msg);else holdVoice(msg);return}
  if(manual){clearTimeout(retryTimer);retryTimer=0;failures=0}
  if(rec)return
- if(!SR){if(practice)say('浏览器不支持网页语音识别');else holdVoice('浏览器不支持网页语音识别');return}
+ if(!SR){if(practice)say('此浏览器没有语音识别接口，请用 Safari 打开');else holdVoice('此浏览器不支持语音识别，请用 Safari 打开');return}
  voiceWanted=true;voiceReady=false;voiceSound=false;duck=true
  const epoch=++voiceEpoch
  let r,accepted=false;const finalIndices=new Set
@@ -162,7 +171,7 @@ function startVoice(manual=false,practice=false){
  const valid=()=>voiceWanted&&epoch===voiceEpoch&&rec===r
  r.lang='en-US';r.interimResults=true;r.continuous=!practice&&!appleMobile;r.maxAlternatives=3
  if(practice==='diagnostic'&&$('diagToggle'))$('diagToggle').textContent='停止测识别'
- if(!practice)setVoice('connecting','连接语音服务…');else say('连接语音服务…')
+ if(!practice)setVoice('connecting','正在请求麦克风权限…');else say('正在请求麦克风权限…')
  function retry(reason){
  if(!valid())return
  detachVoice()
@@ -259,7 +268,7 @@ function timeout(){if(rush){record('timeout');combo=0;retry();done++;return next
 function end(){
  let isRush=rush;state('end');ui.innerHTML='<div class="hero"><h1 style="font-size:12cqw">收工，<b>扭一个</b></h1><div class="tag">'+(assist?'听写辅助 · 仅语音题保存':debug?'键盘调试 · 未保存':rush?'闪电局 · 45 秒':'本局结束')+'</div></div><div class="bottom"><h2>拍中 <strong>'+wins+'</strong> 次</h2><p>新词 '+novel.size+'　复习 '+(seen.size-novel.size)+'　独立词 '+seen.size+'<br>正确率 '+(wins+errors?Math.round(100*wins/(wins+errors))+'%':'—')+'　最高连击 ×'+best+'</p>'+btn('再来一局','replay()','primary')+btn('回首页','home()','link')+(storageOK?'':'记录未保存')+'</div>'
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='blocked'){endVoice();releaseProbe();++serial;const signal=$('signal'),measure=$('measure');if(signal)signal.textContent='检测已暂停';if(measure)measure.textContent='开始测音量';if($('diagText'))$('diagText').textContent='识别检测已暂停'}pauseGame();if(mode==='study'||mode==='hit'||mode==='miss')stop();ctx?.suspend()}else ctx?.resume()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='blocked'){endVoice();releaseProbe();++serial;const signal=$('signal'),measure=$('measure');if(signal)signal.textContent='检测已暂停';if(measure)measure.textContent='开始测音量';if($('diagText'))$('diagText').textContent='识别检测已暂停'}pauseGame();if(mode==='study'||mode==='hit'||mode==='miss')stop();ctx?.suspend()}else if(!voiceWanted&&mode!=='blocked'&&!mute){try{ctx?.resume().catch(()=>{})}catch{}}})
 function replay(){let old=rush;home();rush=old;start(debug,assist)}
 window.addEventListener('pagehide',()=>{pauseGame();stop()})
 function fitKeyboard(){
