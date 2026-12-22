@@ -70,6 +70,25 @@ button:focus-visible{outline:3px solid #edff87;outline-offset:3px}
 #clock{top:27%}.bubble{top:11%;padding:1.5cqh 0}
 #voiceStatus{font-weight:700}#heard{background:#1b0d2ab0;border-radius:10px;padding:.45em .8em;min-width:50%}
 @media(max-height:700px){.diagnostic{padding:8px;gap:.3em}article{gap:1cqh}}
+
+/* Keep the interactive surface above decorative layers on mobile Safari. */
+#ui{pointer-events:auto;z-index:3}
+#ui button,#ui input{position:relative;pointer-events:auto;touch-action:manipulation}
+#fx,#fx *,#bug,#shadow,#pack,#pack *,#track,#track *{pointer-events:none!important}
+#dialog:empty{display:none!important;pointer-events:none!important}
+#dialog:not(:empty){pointer-events:auto}
+[hidden]{display:none!important}
+#ui .bottom>div:last-of-type{max-width:96%;flex-wrap:wrap}
+#micToggle img{pointer-events:none}
+#voiceStatus{min-height:1.5em}
+#runtimeError{position:absolute;z-index:9;left:4%;right:4%;bottom:1%;padding:12px;background:#481e39;border:1px solid #ffb5bc;border-radius:12px;font:14px/1.5 sans-serif;overflow-wrap:anywhere;pointer-events:none}
 </style>
-<main><div id="track" hidden><i></i><i></i><i></i></div><div id="pack" hidden><img><img><img></div><div id="shadow"></div><img id="bug" src="assets/idle.png"><div id="huh" hidden>?!</div><div id="ui"></div><div id="fx"></div><aside id="dialog"></aside><button aria-label="音乐开关" id="music">♫</button></main>
-<script src="music.js?v=015"></script><script src="game.js?v=015"></script></html>
+<main><div id="track" hidden><i></i><i></i><i></i></div><div id="pack" hidden><img><img><img></div><div id="shadow"></div><img id="bug" src="assets/idle.png"><div id="huh" hidden>?!</div><div id="ui"><div class="bottom" role="status">正在加载游戏 0.1.7…</div></div><div id="fx"></div><aside id="dialog"></aside><button aria-label="音乐开关" id="music">♫</button></main>
+<script>
+window.addEventListener('error',function(e){
+ if(!e.message)return;
+ var box=document.getElementById('runtimeError');
+ if(!box){box=document.createElement('div');box.id='runtimeError';box.setAttribute('role','alert');document.querySelector('main').appendChild(box)}
+ box.textContent='程序错误：'+String(e.message).slice(0,160);
+});
+</script><script src="music.js?v=017"></script><script src="game.js?v=017"></script></html>
